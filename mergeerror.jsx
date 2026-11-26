@@ -1,5 +1,5 @@
-function MeuNome(arg) {
+function nome(arg) {
   console.log(arg);
 }
 
-MeuNome("Caio");
+nome("Tati");
