@@ -1,76 +1,46 @@
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
-import sqlite3
+from contextlib import asynccontextmanager
 
-app = FastAPI(title="Minha API de Itens")
+from fastapi import FastAPI
 
-
-# Modelo dos dados recebidos
-class Item(BaseModel):
-    nome: str
-    quantidade: int
-
-
-# Conexão com o banco de dados
-def conectar_banco():
-    conexao = sqlite3.connect("itens.db")
-    conexao.row_factory = sqlite3.Row
-    return conexao
+from app.controllers.item_controller import criar_item_controller
+from app.core.config import settings
+from app.core.database import criar_tabelas
+from app.repositories.item_repository import ItemRepository
+from app.repositories.memory_item_repository import MemoryItemRepository
+from app.services.item_service import ItemService
 
 
-# Criar tabela automaticamente
-def criar_tabela():
-    conexao = conectar_banco()
+def create_app(
+    database_path: str | None = None,
+    use_memory_repository: bool | None = None,
+) -> FastAPI:
 
-    conexao.execute("""
-        CREATE TABLE IF NOT EXISTS itens (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            nome TEXT NOT NULL,
-            quantidade INTEGER NOT NULL
-        )
-    """)
+    database_path = database_path or settings.database_path
 
-    conexao.commit()
-    conexao.close()
+    if use_memory_repository is None:
+        use_memory_repository = settings.use_memory_repository
 
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        if not use_memory_repository:
+            criar_tabelas(database_path)
+        yield
 
-criar_tabela()
-
-
-# GET: listar todos os itens
-@app.get("/itens")
-def listar_itens():
-    conexao = conectar_banco()
-
-    itens = conexao.execute("SELECT * FROM itens").fetchall()
-
-    conexao.close()
-
-    return [dict(item) for item in itens]
-
-
-# POST: cadastrar um item
-@app.post("/itens", status_code=201)
-def cadastrar_item(item: Item):
-
-    if item.quantidade <= 0:
-        raise HTTPException(
-            status_code=400, detail="A quantidade deve ser maior que zero."
-        )
-
-    conexao = conectar_banco()
-
-    cursor = conexao.execute(
-        "INSERT INTO itens (nome, quantidade) VALUES (?, ?)",
-        (item.nome, item.quantidade),
+    app = FastAPI(
+        title="Minha API de Itens",
+        lifespan=lifespan,
     )
 
-    conexao.commit()
+    if use_memory_repository:
+        repository = MemoryItemRepository()
+    else:
+        repository = ItemRepository(database_path)
 
-    novo_item = conexao.execute(
-        "SELECT * FROM itens WHERE id = ?", (cursor.lastrowid,)
-    ).fetchone()
+    service = ItemService(repository)
 
-    conexao.close()
+    app.include_router(criar_item_controller(service))
 
-    return dict(novo_item)
+    return app
+
+
+app = create_app()

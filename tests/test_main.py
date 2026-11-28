@@ -1,42 +1,19 @@
-import sqlite3
-
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main
+from app.main import create_app
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
-    # Cria um banco temporário para os testes
+def client(tmp_path):
     banco_teste = tmp_path / "teste.db"
 
-    def conectar_teste():
-        conexao = sqlite3.connect(banco_teste)
-        conexao.row_factory = sqlite3.Row
-        return conexao
+    app = create_app(str(banco_teste))
 
-    # Substitui a conexão original pela conexão de teste
-    monkeypatch.setattr(main, "conectar_banco", conectar_teste)
-
-    # Cria a tabela no banco temporário
-    conexao = conectar_teste()
-
-    conexao.execute("""
-        CREATE TABLE itens (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            nome TEXT NOT NULL,
-            quantidade INTEGER NOT NULL
-        )
-    """)
-
-    conexao.commit()
-    conexao.close()
-
-    return TestClient(main.app)
+    with TestClient(app) as test_client:
+        yield test_client
 
 
-# TESTE 1: verificar se o GET funciona
 def test_listar_itens(client):
     resposta = client.get("/itens")
 
@@ -44,18 +21,63 @@ def test_listar_itens(client):
     assert resposta.json() == []
 
 
-# TESTE 2: verificar se o POST cadastra um item
 def test_cadastrar_item(client):
-    resposta = client.post("/itens", json={"nome": "Notebook", "quantidade": 5})
+    resposta = client.post(
+        "/itens",
+        json={"nome": "Notebook", "quantidade": 5},
+    )
 
     assert resposta.status_code == 201
     assert resposta.json()["nome"] == "Notebook"
     assert resposta.json()["quantidade"] == 5
 
 
-# TESTE 3: verificar se a API rejeita quantidade inválida
 def test_cadastrar_item_quantidade_invalida(client):
-    resposta = client.post("/itens", json={"nome": "Mouse", "quantidade": 0})
+    resposta = client.post(
+        "/itens",
+        json={"nome": "Mouse", "quantidade": 0},
+    )
 
     assert resposta.status_code == 400
     assert resposta.json()["detail"] == ("A quantidade deve ser maior que zero.")
+
+
+def test_api_utiliza_repositorio_em_memoria():
+    app = create_app(use_memory_repository=True)
+
+    with TestClient(app) as client:
+        resposta = client.post(
+            "/itens",
+            json={"nome": "Mouse", "quantidade": 5},
+        )
+
+        assert resposta.status_code == 201
+
+        resposta_lista = client.get("/itens")
+
+        assert resposta_lista.status_code == 200
+        assert len(resposta_lista.json()) == 1
+        assert resposta_lista.json()[0]["nome"] == "Mouse"
+
+
+def test_api_utiliza_repositorio_sqlite(tmp_path):
+    database_path = str(tmp_path / "teste.db")
+
+    app = create_app(
+        database_path=database_path,
+        use_memory_repository=False,
+    )
+
+    with TestClient(app) as client:
+        resposta = client.post(
+            "/itens",
+            json={"nome": "Teclado", "quantidade": 3},
+        )
+
+        assert resposta.status_code == 201
+
+        resposta_lista = client.get("/itens")
+
+        assert resposta_lista.status_code == 200
+        assert len(resposta_lista.json()) == 1
+        assert resposta_lista.json()[0]["nome"] == "Teclado"

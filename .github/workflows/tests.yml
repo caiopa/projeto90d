@@ -1,0 +1,28 @@
+name: Testes automatizados
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  testes:
+    name: Executar Pytest
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+
+      - name: Instalar uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Instalar dependências
+        run: uv sync --locked
+
+      - name: Executar testes
+        run: uv run pytest -v
