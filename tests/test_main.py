@@ -38,8 +38,14 @@ def test_cadastrar_item_quantidade_invalida(client):
         json={"nome": "Mouse", "quantidade": 0},
     )
 
+    dados = resposta.json()
+    erro = dados["error"]
+
     assert resposta.status_code == 400
-    assert resposta.json()["detail"] == ("A quantidade deve ser maior que zero.")
+    assert erro["code"] == "INVALID_QUANTITY"
+    assert erro["message"] == "A quantidade deve ser maior que zero."
+    assert erro["status"] == 400
+    assert erro["request_id"] is not None
 
 
 def test_api_utiliza_repositorio_em_memoria():
@@ -81,3 +87,67 @@ def test_api_utiliza_repositorio_sqlite(tmp_path):
         assert resposta_lista.status_code == 200
         assert len(resposta_lista.json()) == 1
         assert resposta_lista.json()[0]["nome"] == "Teclado"
+
+
+def test_api_gera_request_id_automaticamente(client):
+    resposta = client.get("/itens")
+
+    request_id = resposta.headers.get("X-Request-ID")
+
+    assert resposta.status_code == 200
+    assert request_id is not None
+    assert len(request_id) == 36
+
+
+def test_api_mantem_request_id_valido_enviado_pelo_cliente(client):
+    request_id = "12345678-1234-5678-1234-567812345678"
+
+    resposta = client.get(
+        "/itens",
+        headers={"X-Request-ID": request_id},
+    )
+
+    assert resposta.status_code == 200
+    assert resposta.headers["X-Request-ID"] == request_id
+
+
+def test_api_gera_novo_request_id_quando_recebe_id_invalido(client):
+    request_id_invalido = "meu-id-invalido"
+
+    resposta = client.get(
+        "/itens",
+        headers={"X-Request-ID": request_id_invalido},
+    )
+
+    request_id_gerado = resposta.headers.get("X-Request-ID")
+
+    assert resposta.status_code == 200
+    assert request_id_gerado is not None
+    assert request_id_gerado != request_id_invalido
+    assert len(request_id_gerado) == 36
+
+
+def test_api_trata_erro_interno_sem_expor_detalhes():
+    app = create_app(use_memory_repository=True)
+
+    def provocar_erro():
+        raise RuntimeError("Erro interno secreto para teste")
+
+    app.add_api_route(
+        "/erro-teste",
+        provocar_erro,
+        methods=["GET"],
+    )
+
+    with TestClient(app, raise_server_exceptions=False) as client:
+        resposta = client.get("/erro-teste")
+
+    dados = resposta.json()
+    erro = dados["error"]
+
+    assert resposta.status_code == 500
+    assert erro["code"] == "INTERNAL_SERVER_ERROR"
+    assert erro["message"] == "Ocorreu um erro interno no servidor."
+    assert erro["status"] == 500
+    assert erro["request_id"] is not None
+    assert "Erro interno secreto para teste" not in resposta.text

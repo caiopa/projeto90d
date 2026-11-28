@@ -1,6 +1,7 @@
 from app.services.item_service import ItemService
 from app.repositories.memory_item_repository import MemoryItemRepository
 from app.schemas.item import Item
+from app.core.exceptions import AppException
 import pytest
 
 
@@ -36,5 +37,9 @@ def test_quantidade_deve_ser_maior_que_zero():
 
     item = Item(nome="Teclado", quantidade=0)
 
-    with pytest.raises(ValueError, match="A quantidade deve ser maior que zero."):
+    with pytest.raises(AppException) as erro:
         service.criar_item(item)
+
+    assert erro.value.message == "A quantidade deve ser maior que zero."
+    assert erro.value.code == "INVALID_QUANTITY"
+    assert erro.value.status_code == 400

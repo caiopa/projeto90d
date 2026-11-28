@@ -1,3 +1,4 @@
+from app.core.exceptions import AppException
 from app.repositories.item_repository import ItemRepository
 from app.schemas.item import Item
 
@@ -11,6 +12,10 @@ class ItemService:
 
     def criar_item(self, item: Item) -> dict:
         if item.quantidade <= 0:
-            raise ValueError("A quantidade deve ser maior que zero.")
+            raise AppException(
+                message="A quantidade deve ser maior que zero.",
+                code="INVALID_QUANTITY",
+                status_code=400,
+            )
 
         return self.repository.criar(item)
