@@ -151,3 +151,26 @@ def test_api_trata_erro_interno_sem_expor_detalhes():
     assert erro["status"] == 500
     assert erro["request_id"] is not None
     assert "Erro interno secreto para teste" not in resposta.text
+
+
+def test_bedrock_nao_configurado_retorna_erro_503():
+    app = create_app(use_memory_repository=True)
+
+    with TestClient(app) as client:
+        resposta = client.post(
+            "/ia/gerar-resposta",
+            json={
+                "prompt": "Explique o que é Python.",
+                "max_tokens": 500,
+                "temperature": 0.7,
+            },
+        )
+
+    dados = resposta.json()
+    erro = dados["error"]
+
+    assert resposta.status_code == 503
+    assert erro["code"] == "BEDROCK_NOT_CONFIGURED"
+    assert erro["message"] == "O serviço Bedrock não está configurado."
+    assert erro["status"] == 503
+    assert erro["request_id"] is not None
