@@ -1,18 +1,18 @@
 from app.core.exceptions import AppException
-from app.repositories.bedrock_repository import BedrockRepository
+from app.repositories.llm.base import LLMProvider, LLMResponse
 
 
-class BedrockService:
+class LLMService:
 
-    def __init__(self, repository: BedrockRepository):
-        self.repository = repository
+    def __init__(self, provider: LLMProvider):
+        self.provider = provider
 
     def gerar_resposta(
         self,
         prompt: str,
-        max_tokens: int = 500,
-        temperature: float = 0.7,
-    ) -> dict:
+        max_tokens: int = 1000,
+        temperature: float = 0.0,
+    ) -> LLMResponse:
 
         if not prompt or not prompt.strip():
             raise AppException(
@@ -35,7 +35,7 @@ class BedrockService:
                 status_code=400,
             )
 
-        return self.repository.gerar_resposta(
+        return self.provider.generate(
             prompt=prompt,
             max_tokens=max_tokens,
             temperature=temperature,

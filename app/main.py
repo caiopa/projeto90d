@@ -1,42 +1,19 @@
 import logging
 from contextlib import asynccontextmanager
-from functools import lru_cache
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.controllers.bedrock_controller import criar_bedrock_controller
 from app.controllers.item_controller import criar_item_controller
-from app.core.aws import criar_cliente_bedrock
+from app.controllers.llm_controller import criar_llm_controller
 from app.core.config import settings
 from app.core.database import criar_tabelas
 from app.core.exceptions import AppException
 from app.core.logging_config import configurar_logging
 from app.core.request_id import registrar_middleware_request_id
-from app.repositories.bedrock_repository import BedrockRepository
 from app.repositories.item_repository import ItemRepository
 from app.repositories.memory_item_repository import MemoryItemRepository
-from app.services.bedrock_service import BedrockService
 from app.services.item_service import ItemService
-
-
-@lru_cache(maxsize=1)
-def criar_bedrock_service() -> BedrockService:
-    if not settings.bedrock_model_id:
-        raise AppException(
-            message="O serviço Bedrock não está configurado.",
-            code="BEDROCK_NOT_CONFIGURED",
-            status_code=503,
-        )
-
-    client = criar_cliente_bedrock()
-
-    repository = BedrockRepository(
-        bedrock_client=client,
-        model_id=settings.bedrock_model_id,
-    )
-
-    return BedrockService(repository)
 
 
 def create_app(
@@ -62,7 +39,6 @@ def create_app(
         lifespan=lifespan,
     )
 
-    # Registra o middleware de identificação das requisições
     registrar_middleware_request_id(app)
 
     @app.exception_handler(AppException)
@@ -115,12 +91,10 @@ def create_app(
     else:
         repository = ItemRepository(database_path)
 
-    service = ItemService(repository)
+    item_service = ItemService(repository)
 
-    app.include_router(criar_item_controller(service))
-
-    # Registra as rotas de integração com o Bedrock
-    app.include_router(criar_bedrock_controller(criar_bedrock_service))
+    app.include_router(criar_item_controller(item_service))
+    app.include_router(criar_llm_controller())
 
     return app
 

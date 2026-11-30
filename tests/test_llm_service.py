@@ -1,38 +1,40 @@
+
 from unittest.mock import MagicMock
 
 import pytest
 
 from app.core.exceptions import AppException
-from app.services.bedrock_service import BedrockService
+from app.repositories.llm.base import LLMResponse
+from app.services.llm_service import LLMService
 
 
 def test_deve_gerar_resposta_com_sucesso():
-    repository = MagicMock()
+    provider = MagicMock()
 
-    repository.gerar_resposta.return_value = {
-        "texto": "Resposta gerada",
-        "tokens_entrada": 10,
-        "tokens_saida": 15,
-        "tokens_total": 25,
-    }
+    provider.generate.return_value = LLMResponse(
+        text="Resposta gerada",
+        input_tokens=10,
+        output_tokens=15,
+        total_tokens=25,
+    )
 
-    service = BedrockService(repository)
+    service = LLMService(provider)
 
     resultado = service.gerar_resposta(prompt="Explique Python")
 
-    assert resultado["texto"] == "Resposta gerada"
-    assert resultado["tokens_total"] == 25
+    assert resultado.text == "Resposta gerada"
+    assert resultado.total_tokens == 25
 
-    repository.gerar_resposta.assert_called_once_with(
+    provider.generate.assert_called_once_with(
         prompt="Explique Python",
-        max_tokens=500,
-        temperature=0.7,
+        max_tokens=1000,
+        temperature=0.0,
     )
 
 
 def test_nao_deve_aceitar_prompt_vazio():
-    repository = MagicMock()
-    service = BedrockService(repository)
+    provider = MagicMock()
+    service = LLMService(provider)
 
     with pytest.raises(AppException) as erro:
         service.gerar_resposta(prompt="")
@@ -40,24 +42,24 @@ def test_nao_deve_aceitar_prompt_vazio():
     assert erro.value.code == "INVALID_PROMPT"
     assert erro.value.status_code == 400
 
-    repository.gerar_resposta.assert_not_called()
+    provider.generate.assert_not_called()
 
 
 def test_nao_deve_aceitar_prompt_com_espacos():
-    repository = MagicMock()
-    service = BedrockService(repository)
+    provider = MagicMock()
+    service = LLMService(provider)
 
     with pytest.raises(AppException) as erro:
         service.gerar_resposta(prompt="   ")
 
     assert erro.value.code == "INVALID_PROMPT"
 
-    repository.gerar_resposta.assert_not_called()
+    provider.generate.assert_not_called()
 
 
 def test_nao_deve_aceitar_quantidade_de_tokens_invalida():
-    repository = MagicMock()
-    service = BedrockService(repository)
+    provider = MagicMock()
+    service = LLMService(provider)
 
     with pytest.raises(AppException) as erro:
         service.gerar_resposta(
@@ -68,13 +70,13 @@ def test_nao_deve_aceitar_quantidade_de_tokens_invalida():
     assert erro.value.code == "INVALID_MAX_TOKENS"
     assert erro.value.status_code == 400
 
-    repository.gerar_resposta.assert_not_called()
+    provider.generate.assert_not_called()
 
 
 @pytest.mark.parametrize("temperature", [-0.1, 1.1])
 def test_nao_deve_aceitar_temperatura_invalida(temperature):
-    repository = MagicMock()
-    service = BedrockService(repository)
+    provider = MagicMock()
+    service = LLMService(provider)
 
     with pytest.raises(AppException) as erro:
         service.gerar_resposta(
@@ -85,4 +87,4 @@ def test_nao_deve_aceitar_temperatura_invalida(temperature):
     assert erro.value.code == "INVALID_TEMPERATURE"
     assert erro.value.status_code == 400
 
-    repository.gerar_resposta.assert_not_called()
+    provider.generate.assert_not_called()

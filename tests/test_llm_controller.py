@@ -1,15 +1,19 @@
+
 from unittest.mock import MagicMock
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.controllers.bedrock_controller import criar_bedrock_controller
+from app.controllers.llm_controller import criar_llm_controller
+from app.core.dependencies import criar_llm_service
 
 
-def criar_cliente_teste(service_provider):
+def criar_cliente_teste(service):
     app = FastAPI()
 
-    app.include_router(criar_bedrock_controller(service_provider))
+    app.include_router(criar_llm_controller())
+
+    app.dependency_overrides[criar_llm_service] = lambda: service
 
     return TestClient(app)
 
@@ -18,15 +22,13 @@ def test_gerar_resposta_com_sucesso():
     service = MagicMock()
 
     service.gerar_resposta.return_value = {
-        "texto": "Resposta gerada pela IA.",
-        "tokens_entrada": 10,
-        "tokens_saida": 20,
-        "tokens_total": 30,
+        "text": "Resposta gerada pela IA.",
+        "input_tokens": 10,
+        "output_tokens": 20,
+        "total_tokens": 30,
     }
 
-    service_provider = MagicMock(return_value=service)
-
-    client = criar_cliente_teste(service_provider)
+    client = criar_cliente_teste(service)
 
     resposta = client.post(
         "/ia/gerar-resposta",
@@ -40,13 +42,11 @@ def test_gerar_resposta_com_sucesso():
     assert resposta.status_code == 200
 
     assert resposta.json() == {
-        "texto": "Resposta gerada pela IA.",
-        "tokens_entrada": 10,
-        "tokens_saida": 20,
-        "tokens_total": 30,
+        "text": "Resposta gerada pela IA.",
+        "input_tokens": 10,
+        "output_tokens": 20,
+        "total_tokens": 30,
     }
-
-    service_provider.assert_called_once()
 
     service.gerar_resposta.assert_called_once_with(
         prompt="Explique o que é Python.",
@@ -56,9 +56,9 @@ def test_gerar_resposta_com_sucesso():
 
 
 def test_gerar_resposta_com_prompt_vazio():
-    service_provider = MagicMock()
+    service = MagicMock()
 
-    client = criar_cliente_teste(service_provider)
+    client = criar_cliente_teste(service)
 
     resposta = client.post(
         "/ia/gerar-resposta",
@@ -71,4 +71,4 @@ def test_gerar_resposta_com_prompt_vazio():
 
     assert resposta.status_code == 422
 
-    service_provider.assert_not_called()
+    service.gerar_resposta.assert_not_called()

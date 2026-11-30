@@ -1,5 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
+from app.core.dependencies import criar_llm_service
+from app.core.exceptions import AppException
 
 from app.main import create_app
 
@@ -153,24 +155,19 @@ def test_api_trata_erro_interno_sem_expor_detalhes():
     assert "Erro interno secreto para teste" not in resposta.text
 
 
-def test_bedrock_nao_configurado_retorna_erro_503():
-    app = create_app(use_memory_repository=True)
+def test_bedrock_nao_configurado_retorna_erro_503(monkeypatch):
+    monkeypatch.setattr(
+        "app.core.dependencies.settings.llm_provider",
+        "bedrock",
+    )
+    monkeypatch.setattr(
+        "app.core.dependencies.settings.bedrock_model_id",
+        "",
+    )
 
-    with TestClient(app) as client:
-        resposta = client.post(
-            "/ia/gerar-resposta",
-            json={
-                "prompt": "Explique o que é Python.",
-                "max_tokens": 500,
-                "temperature": 0.7,
-            },
-        )
+    with pytest.raises(AppException) as erro:
+        criar_llm_service()
 
-    dados = resposta.json()
-    erro = dados["error"]
-
-    assert resposta.status_code == 503
-    assert erro["code"] == "BEDROCK_NOT_CONFIGURED"
-    assert erro["message"] == "O serviço Bedrock não está configurado."
-    assert erro["status"] == 503
-    assert erro["request_id"] is not None
+    assert erro.value.status_code == 503
+    assert erro.value.code == "LLM_NOT_CONFIGURED"
+    assert erro.value.message == "O modelo Bedrock não está configurado."

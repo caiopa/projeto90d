@@ -5,3 +5,4 @@ __pycache__/
 *.py[cod]
 itens.db
 .vscode/
+README.md

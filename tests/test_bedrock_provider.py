@@ -1,10 +1,11 @@
+
 from unittest.mock import MagicMock
 
 import pytest
 from botocore.exceptions import ClientError
 
 from app.core.exceptions import AppException
-from app.repositories.bedrock_repository import BedrockRepository
+from app.repositories.llm.bedrock_provider import BedrockProvider
 
 
 def test_deve_gerar_resposta_com_sucesso():
@@ -24,19 +25,17 @@ def test_deve_gerar_resposta_com_sucesso():
         },
     }
 
-    repository = BedrockRepository(
+    provider = BedrockProvider(
         bedrock_client=bedrock_client,
         model_id="modelo-teste",
     )
 
-    resultado = repository.gerar_resposta(prompt="Olá, tudo bem?")
+    resultado = provider.generate(prompt="Olá, tudo bem?")
 
-    assert resultado == {
-        "texto": "Olá! Como posso ajudar?",
-        "tokens_entrada": 12,
-        "tokens_saida": 8,
-        "tokens_total": 20,
-    }
+    assert resultado.text == "Olá! Como posso ajudar?"
+    assert resultado.input_tokens == 12
+    assert resultado.output_tokens == 8
+    assert resultado.total_tokens == 20
 
 
 def test_deve_enviar_parametros_corretos_para_o_bedrock():
@@ -51,12 +50,12 @@ def test_deve_enviar_parametros_corretos_para_o_bedrock():
         },
     }
 
-    repository = BedrockRepository(
+    provider = BedrockProvider(
         bedrock_client=bedrock_client,
         model_id="modelo-teste",
     )
 
-    repository.gerar_resposta(
+    provider.generate(
         prompt="Explique Python",
         max_tokens=300,
         temperature=0.5,
@@ -90,34 +89,41 @@ def test_deve_lancar_app_exception_quando_bedrock_falhar():
         operation_name="Converse",
     )
 
-    repository = BedrockRepository(
+    provider = BedrockProvider(
         bedrock_client=bedrock_client,
         model_id="modelo-teste",
     )
 
     with pytest.raises(AppException) as erro:
-        repository.gerar_resposta(prompt="Olá")
+        provider.generate(prompt="Olá")
 
-    assert erro.value.code == "BEDROCK_GENERATION_ERROR"
+    assert erro.value.code == "LLM_GENERATION_ERROR"
     assert erro.value.status_code == 502
-    assert erro.value.message == "Não foi possível gerar uma resposta com o Bedrock."
+    assert (
+        erro.value.message
+        == "Não foi possível gerar uma resposta com o provedor LLM."
+    )
 
 
 def test_deve_retornar_zero_quando_uso_de_tokens_nao_estiver_disponivel():
     bedrock_client = MagicMock()
 
     bedrock_client.converse.return_value = {
-        "output": {"message": {"content": [{"text": "Resposta sem dados de uso"}]}}
+        "output": {
+            "message": {
+                "content": [{"text": "Resposta sem dados de uso"}]
+            }
+        }
     }
 
-    repository = BedrockRepository(
+    provider = BedrockProvider(
         bedrock_client=bedrock_client,
         model_id="modelo-teste",
     )
 
-    resultado = repository.gerar_resposta(prompt="Olá")
+    resultado = provider.generate(prompt="Olá")
 
-    assert resultado["texto"] == "Resposta sem dados de uso"
-    assert resultado["tokens_entrada"] == 0
-    assert resultado["tokens_saida"] == 0
-    assert resultado["tokens_total"] == 0
+    assert resultado.text == "Resposta sem dados de uso"
+    assert resultado.input_tokens == 0
+    assert resultado.output_tokens == 0
+    assert resultado.total_tokens == 0

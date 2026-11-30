@@ -10,6 +10,11 @@ class Settings(BaseSettings):
 
     bedrock_model_id: str = ""
 
+    # Configurações de LLM
+    llm_provider: str = "gemini"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.8-flash"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

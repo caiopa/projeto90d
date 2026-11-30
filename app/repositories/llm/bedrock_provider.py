@@ -1,20 +1,22 @@
+
 from botocore.exceptions import ClientError
 
 from app.core.exceptions import AppException
+from app.repositories.llm.base import LLMResponse
 
 
-class BedrockRepository:
+class BedrockProvider:
 
     def __init__(self, bedrock_client, model_id: str):
         self.bedrock_client = bedrock_client
         self.model_id = model_id
 
-    def gerar_resposta(
+    def generate(
         self,
         prompt: str,
-        max_tokens: int = 500,
-        temperature: float = 0.7,
-    ) -> dict:
+        temperature: float = 0.0,
+        max_tokens: int = 1000,
+    ) -> LLMResponse:
         try:
             resposta = self.bedrock_client.converse(
                 modelId=self.model_id,
@@ -38,17 +40,16 @@ class BedrockRepository:
 
             uso = resposta.get("usage", {})
 
-            return {
-                "texto": texto,
-                "tokens_entrada": uso.get("inputTokens", 0),
-                "tokens_saida": uso.get("outputTokens", 0),
-                "tokens_total": uso.get("totalTokens", 0),
-            }
+            return LLMResponse(
+                text=texto,
+                input_tokens=uso.get("inputTokens", 0),
+                output_tokens=uso.get("outputTokens", 0),
+                total_tokens=uso.get("totalTokens", 0),
+            )
 
         except ClientError as erro:
-
             raise AppException(
-                message="Não foi possível gerar uma resposta com o Bedrock.",
-                code="BEDROCK_GENERATION_ERROR",
+                message="Não foi possível gerar uma resposta com o provedor LLM.",
+                code="LLM_GENERATION_ERROR",
                 status_code=502,
             ) from erro
