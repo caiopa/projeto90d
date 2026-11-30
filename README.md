@@ -93,11 +93,13 @@ As respostas dos provedores seguem um formato padronizado, contendo:
 - Testes automatizados.
 - Integração contínua com GitHub Actions.
 
-## Endpoint de inteligência artificial
+## Endpoints de inteligência artificial
 
 ### Gerar resposta
 
 `POST /ia/gerar-resposta`
+
+Recebe um prompt e retorna uma resposta gerada pelo provedor de IA, juntamente com o consumo de tokens.
 
 Exemplo de requisição:
 
@@ -105,22 +107,63 @@ Exemplo de requisição:
 {
   "prompt": "Explique o que é Python.",
   "max_tokens": 500,
-  "temperature": 0.7
+  "temperature": 1
 }
 ```
+
+### Conversar com histórico
+
+`POST /ia/conversar`
+
+Recebe uma lista de mensagens e envia o histórico ao provedor de IA, permitindo manter o contexto da conversa entre chamadas.
+
+Exemplo de requisição:
+
+```json
+{
+  "messages": [
+    {
+      "role": "user",
+      "content": "Estou estudando Python."
+    },
+    {
+      "role": "model",
+      "content": "Que legal!"
+    },
+    {
+      "role": "user",
+      "content": "O que estou estudando?"
+    }
+  ],
+  "max_tokens": 500,
+  "temperature": 0.5
+}
+```
+
+### Gerar JSON estruturado
+
+`POST /ia/gerar-json`
+
+Recebe um prompt e solicita uma resposta estruturada em JSON.
+
+A resposta é interpretada e validada utilizando Pydantic antes de ser devolvida pela API.
 
 Exemplo de resposta:
 
 ```json
 {
-  "text": "Python é uma linguagem de programação...",
-  "input_tokens": 10,
-  "output_tokens": 20,
-  "total_tokens": 30
+  "analise": {
+    "nome": "Caio",
+    "linguagem": "Python",
+    "nivel": "Intermediario"
+  },
+  "input_tokens": 50,
+  "output_tokens": 22,
+  "total_tokens": 72
 }
 ```
 
-Os valores de tokens acima são apenas ilustrativos.
+Os valores de tokens são ilustrativos e podem variar conforme a solicitação.
 
 ## Integrações AWS
 
@@ -136,7 +179,15 @@ As integrações AWS foram testadas localmente com mocks e Moto, sem depender de
 
 A publicação e validação nos serviços AWS permanecem pendentes devido à indisponibilidade de acesso à conta.
 
-Os testes dos provedores LLM também utilizam mocks. A validação de chamadas reais às APIs será realizada nas atividades práticas do módulo de LLM.
+Os testes automatizados dos provedores LLM utilizam mocks para validar o comportamento sem depender de chamadas externas.
+
+Além dos testes automatizados, foram realizadas chamadas reais à API do Google Gemini para validar:
+
+- Geração de respostas e contagem de tokens.
+- Comparação de respostas com diferentes valores de temperatura.
+- Conversação com histórico de mensagens.
+- Geração de JSON estruturado e validação com Pydantic.
+- Estimativa de consumo e custo baseada nos tokens medidos.
 
 ## Configuração do ambiente
 
@@ -156,7 +207,7 @@ uv sync
 ```env
 LLM_PROVIDER=gemini
 GEMINI_API_KEY=sua_chave
-GEMINI_MODEL=gemini-3.8-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 ### Utilizando Bedrock
