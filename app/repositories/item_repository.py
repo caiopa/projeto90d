@@ -28,3 +28,15 @@ class ItemRepository:
             ).fetchone()
 
             return dict(novo_item)
+
+    def consultar_por_id(self, item_id: int) -> dict | None:
+        with conectar_banco(self.database_path) as conexao:
+            item = conexao.execute(
+                "SELECT * FROM itens WHERE id = ?",
+                (item_id,),
+            ).fetchone()
+
+            if item is None:
+                return None
+
+            return dict(item)

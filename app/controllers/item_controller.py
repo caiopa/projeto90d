@@ -15,4 +15,8 @@ def criar_item_controller(service: ItemService) -> APIRouter:
     def criar_item(item: Item):
         return service.criar_item(item)
 
+    @router.get("/itens/{item_id}")
+    def consultar_item(item_id: int):
+        return service.consultar_item_por_id(item_id)
+
     return router

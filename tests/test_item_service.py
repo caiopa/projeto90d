@@ -31,6 +31,32 @@ def test_listar_itens_sem_banco():
     assert resultado[0]["nome"] == "Mouse"
 
 
+def test_consultar_item_por_id_existente():
+    repository = MemoryItemRepository()
+    service = ItemService(repository)
+
+    item = Item(nome="Mouse", quantidade=10)
+    criado = service.criar_item(item)
+
+    resultado = service.consultar_item_por_id(criado["id"])
+
+    assert resultado["id"] == criado["id"]
+    assert resultado["nome"] == "Mouse"
+    assert resultado["quantidade"] == 10
+
+
+def test_consultar_item_por_id_inexistente():
+    repository = MemoryItemRepository()
+    service = ItemService(repository)
+
+    with pytest.raises(AppException) as erro:
+        service.consultar_item_por_id(999)
+
+    assert erro.value.message == "Item não encontrado."
+    assert erro.value.code == "ITEM_NOT_FOUND"
+    assert erro.value.status_code == 404
+
+
 def test_quantidade_deve_ser_maior_que_zero():
     repository = MemoryItemRepository()
     service = ItemService(repository)

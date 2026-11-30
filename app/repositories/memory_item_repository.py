@@ -17,3 +17,10 @@ class MemoryItemRepository:
         self.proximo_id += 1
 
         return novo_item.copy()
+
+    def consultar_por_id(self, item_id: int) -> dict | None:
+        for item in self.itens:
+            if item["id"] == item_id:
+                return item.copy()
+
+        return None

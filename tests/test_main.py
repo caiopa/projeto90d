@@ -50,6 +50,72 @@ def test_cadastrar_item_quantidade_invalida(client):
     assert erro["request_id"] is not None
 
 
+def test_consultar_item_por_id_sucesso(client):
+    client.post("/itens", json={"nome": "Notebook", "quantidade": 5})
+
+    resposta = client.get("/itens/1")
+
+    assert resposta.status_code == 200
+    assert resposta.json()["id"] == 1
+    assert resposta.json()["nome"] == "Notebook"
+    assert resposta.json()["quantidade"] == 5
+
+
+def test_consultar_item_por_id_nao_encontrado(client):
+    resposta = client.get("/itens/999")
+
+    assert resposta.status_code == 404
+    dados = resposta.json()
+    erro = dados["error"]
+    assert erro["code"] == "ITEM_NOT_FOUND"
+    assert erro["message"] == "Item não encontrado."
+    assert erro["status"] == 404
+    assert erro["request_id"] is not None
+
+
+def test_consultar_item_por_id_sqlite(tmp_path):
+    database_path = str(tmp_path / "teste_consulta.db")
+
+    app = create_app(
+        database_path=database_path,
+        use_memory_repository=False,
+    )
+
+    with TestClient(app) as client:
+        resposta_post = client.post(
+            "/itens",
+            json={"nome": "Teclado", "quantidade": 3},
+        )
+        assert resposta_post.status_code == 201
+        item_id = resposta_post.json()["id"]
+
+        resposta = client.get(f"/itens/{item_id}")
+
+        assert resposta.status_code == 200
+        assert resposta.json()["id"] == item_id
+        assert resposta.json()["nome"] == "Teclado"
+        assert resposta.json()["quantidade"] == 3
+
+
+def test_consultar_item_por_id_sqlite_nao_encontrado(tmp_path):
+    database_path = str(tmp_path / "teste_consulta_nao_encontrado.db")
+
+    app = create_app(
+        database_path=database_path,
+        use_memory_repository=False,
+    )
+
+    with TestClient(app) as client:
+        resposta = client.get("/itens/999")
+
+        assert resposta.status_code == 404
+        dados = resposta.json()
+        erro = dados["error"]
+        assert erro["code"] == "ITEM_NOT_FOUND"
+        assert erro["message"] == "Item não encontrado."
+        assert erro["status"] == 404
+
+
 def test_api_utiliza_repositorio_em_memoria():
     app = create_app(use_memory_repository=True)
 

@@ -19,3 +19,15 @@ class ItemService:
             )
 
         return self.repository.criar(item)
+
+    def consultar_item_por_id(self, item_id: int) -> dict:
+        item = self.repository.consultar_por_id(item_id)
+
+        if item is None:
+            raise AppException(
+                message="Item não encontrado.",
+                code="ITEM_NOT_FOUND",
+                status_code=404,
+            )
+
+        return item
